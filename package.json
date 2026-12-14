@@ -1,0 +1,24 @@
+{
+  "name": "estetica-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Front de App Estética (web + base de la app Android con Capacitor). Proyecto independiente de la API.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "dev:demo": "vite --mode demo",
+    "demo": "vite build --mode demo"
+  },
+  "dependencies": {
+    "pinia": "^2.3.1",
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
