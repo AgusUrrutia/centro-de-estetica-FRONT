@@ -9,15 +9,23 @@
     "build": "vite build",
     "preview": "vite preview",
     "dev:demo": "vite --mode demo",
-    "demo": "vite build --mode demo"
+    "demo": "vite build --mode demo",
+    "android:build": "node scripts/android.mjs build",
+    "android:run": "node scripts/android.mjs run",
+    "android:apk": "node scripts/android.mjs apk",
+    "android:abrir": "node scripts/android.mjs abrir"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "pinia": "^2.3.1",
     "vue": "^3.5.47",
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@vitejs/plugin-vue": "^5.2.4",
+    "typescript": "~5.8",
     "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.3.4"
   }
