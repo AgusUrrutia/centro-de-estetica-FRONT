@@ -1,0 +1,5 @@
+android
+dist-demo
+node_modules
+.env
+.env.local

@@ -57,16 +57,20 @@ sin XAMPP, sin internet). La portada muestra las dos vistas lado a lado: Gaby (d
   `localStorage` pasa por `src/lib/almacen.js` (si el navegador lo bloquea, guarda en memoria).
 - Si cambian reglas de la API, actualizar `src/demo/motor.js` para que la demo no quede desfasada.
 
-## App Android (Capacitor 7) — en prueba, rama `android`
+## Publicación web (Vercel)
+`npm run build` usa `.env.production` → API publicada (`https://centro-de-estetica-back.vercel.app/api`); `npm run dev` usa `.env` (API local).
+En Vercel: importar el repo `centro-de-estetica-FRONT` (Framework: Vite; `vercel.json` ya define build y salida `dist/`).
+La dirección que dé Vercel hay que agregarla a `CORS_ORIGINS` del proyecto de la API (y redeployar la API).
+
+## App Android (Capacitor 7)
 Capacitor empaqueta el mismo build web (`dist/`) en una app nativa; el proyecto Android vive en `android/` (se versiona).
 Se usa **Capacitor 7** porque el 8+ pide Node 22/24 (acá hay Node 20.11). Requiere JDK 21 y Android SDK 35.
 ```bash
-npm run android:build        # build con .env.android + copia a android/
-npm run android:apk          # + APK debug → android/app/build/outputs/apk/debug/app-debug.apk
-npm run android:run          # + instala y abre en el emulador Pixel_6_API_34 (otro: npm run android:run -- Medium_Phone_API_35)
+npm run android:apk          # APK con la API de Vercel → android/app/build/outputs/apk/debug/app-debug.apk
+npm run android:run          # lo instala y abre en el emulador Pixel_6_API_34 (otro: npm run android:run -- Medium_Phone_API_35)
+npm run android:local        # versión de PRUEBA contra la API de la PC (http://10.0.2.2:3001, .env.android, CAP_DEV=1)
 npm run android:abrir        # abre el proyecto en Android Studio
 ```
-- Modo prueba (`scripts/android.mjs` pone `CAP_DEV=1`): la app llama a la API de la PC por **http** (`http://10.0.2.2:3001/api`
-  desde el emulador, ver `.env.android`), por eso `capacitor.config.ts` habilita cleartext y mixed content solo con `CAP_DEV=1`.
-- Celular real por USB/Wi-Fi: la API tiene que escuchar en la red y la URL ser la IP de la PC (cambiarla en el login → "Servidor").
-- Producción: API con **https**, build sin `CAP_DEV` y APK/AAB firmado (pendiente).
+- La app hace los pedidos desde el origen `https://localhost`: tiene que estar en `CORS_ORIGINS` de la API (ya lo está).
+- HTTP sin cifrar (cleartext / mixed content) solo se habilita en `android:local` (`capacitor.config.ts` mira `CAP_DEV`).
+- Para publicar en Play Store falta: APK/AAB **firmado** (release), ícono y nombre definitivos.

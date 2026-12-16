@@ -13,7 +13,8 @@
     "android:build": "node scripts/android.mjs build",
     "android:run": "node scripts/android.mjs run",
     "android:apk": "node scripts/android.mjs apk",
-    "android:abrir": "node scripts/android.mjs abrir"
+    "android:abrir": "node scripts/android.mjs abrir",
+    "android:local": "node scripts/android.mjs run --local"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
