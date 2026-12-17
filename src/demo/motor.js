@@ -347,6 +347,7 @@ ruta('PUT', '/turnos/:id', 'turnos.gestionar', ({ p, body }) => {
   Object.assign(t, datosTurno(body, t));
   return { ...armarTurno(t), avisos: choques(t) };
 });
+ruta('POST', '/turnos/:id/recordatorio', 'turnos.gestionar', ({ p }) => { buscar(D.turnos, p.id, 'Turno'); err(503, 'En la demo no hay Google: los recordatorios por mail se mandan con la app real, conectando el Google del salón'); });
 ruta('DELETE', '/turnos/:id', 'turnos.gestionar', ({ p }) => { buscar(D.turnos, p.id, 'Turno'); D.turnos = D.turnos.filter((x) => x.id !== Number(p.id)); return { ok: true }; });
 
 simple('/clientes', 'clientes', 'clientes.gestionar', {

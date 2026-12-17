@@ -169,6 +169,34 @@ async function eliminar() {
   if (!(await confirmar('¿Eliminar este turno? Si preferís dejar registro, marcalo como "Cancelado".', { ok: 'Eliminar', peligro: true }))) return;
   if (await intentar(() => del(`/turnos/${f.value.id}`), 'Turno eliminado')) { f.value = null; recargar(); }
 }
+// Recordatorio por mail (lo manda la API desde el Gmail del salón)
+const pendiente = computed(() => f.value?.id && ['reservado', 'confirmado'].includes(f.value.t?.estado));
+const recordatorio = computed(() => {
+  const t = f.value?.t;
+  if (!t) return '';
+  if (t.recordatorio_enviado_en === 'enviando') return 'Enviando…';
+  if (t.recordatorio_enviado_en) return `Enviado el ${t.recordatorio_enviado_en.slice(8, 10)}/${t.recordatorio_enviado_en.slice(5, 7)} a las ${t.recordatorio_enviado_en.slice(11, 16)}${t.recordatorio_a?.length ? ` a ${t.recordatorio_a.join(', ')}` : ''}`;
+  return t.recordatorio_error ? `No se pudo mandar: ${t.recordatorio_error}` : 'Pendiente: sale el día anterior a las 18 h';
+});
+const enviando = ref(false);
+async function enviarRecordatorio() {
+  if ((f.value.cliente?.id ?? null) !== (f.value.t.cliente_id ?? null)) return toast('Guardá los cambios del turno antes de mandar el recordatorio', true);
+  enviando.value = true;
+  try {
+    const r = await post(`/turnos/${f.value.id}/recordatorio`);
+    const x = r.recordatorio;
+    if (x.enviados) toast(`Recordatorio enviado a ${x.a.join(', ')}`);
+    else toast(x.detalle?.length ? `No se pudo mandar: ${x.detalle.join(' · ')}` : 'Nadie para avisar: ni la profesional ni la clienta tienen un mail real cargado', true);
+    if (x.detalle?.length && x.enviados) toast(`Falló: ${x.detalle.join(' · ')}`, true);
+    if (x.clientas_desactivado) toast('A la clienta no se le manda: activá "Recordatorio a las clientas" en Configuración', true);
+    f.value.t = r; f.value.google = r.google;
+    recargar();
+  } catch (e) {
+    mostrarError(e);
+  } finally {
+    enviando.value = false;
+  }
+}
 function registrarAtencion() {
   router.push({ path: '/atencion', query: { turno: f.value.id } });
 }
@@ -285,6 +313,13 @@ const opciones = computed(() => ({
       <template v-if="f.google.error"><span class="pill bad">Google</span> {{ f.google.error }}</template>
       <template v-else-if="f.google.sincronizado"><span class="pill ok">Google Calendar</span> copiado a {{ f.google.email }}</template>
     </p>
+    <div v-if="pendiente" class="recordatorio">
+      <p class="hint" style="margin:0"><span class="pill">Recordatorio por mail</span> {{ recordatorio }}</p>
+      <p v-if="f.t.cliente_email && !s.salon?.recordar_clientes" class="hint" style="margin:4px 0 0">
+        A las clientas no se les manda: {{ s.puede('salon.editar') ? 'activalo' : 'la dueña lo activa' }} en Configuración → "Recordatorio a las clientas".
+      </p>
+      <button class="btn" type="button" style="margin-top:6px" :disabled="enviando" @click="enviarRecordatorio">{{ enviando ? 'Enviando…' : f.t.recordatorio_enviado_en ? 'Volver a enviar recordatorio' : 'Enviar recordatorio ahora' }}</button>
+    </div>
     <template #acciones>
       <button v-if="f.id" class="btn danger" @click="eliminar">Eliminar</button>
       <a v-if="whatsapp" class="btn" :href="whatsapp" target="_blank" rel="noopener">WhatsApp</a>
@@ -302,6 +337,7 @@ const opciones = computed(() => ({
 </template>
 
 <style scoped>
+.recordatorio{margin-top:10px;padding:10px 12px;border:1px solid var(--line, #eee);border-radius:10px;background:#fcfafb}
 .cabecera{padding-bottom:10px}
 .punto{display:inline-block;width:10px;height:10px;border-radius:50%}
 .leyenda{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 0;font-size:12px}
