@@ -10,6 +10,7 @@ const config: CapacitorConfig = {
   appName: 'Centro de Estética',
   webDir: 'dist',
   server: dev ? { cleartext: true } : {},
-  android: { allowMixedContent: dev },
+  // Android 15+ dibuja la app detrás de la barra de estado/navegación: 'auto' le agrega los márgenes del sistema.
+  android: { allowMixedContent: dev, adjustMarginsForEdgeToEdge: 'auto' },
 };
 export default config;
