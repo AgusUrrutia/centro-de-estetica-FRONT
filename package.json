@@ -19,6 +19,12 @@
   "dependencies": {
     "@capacitor/android": "^7.6.11",
     "@capacitor/core": "^7.6.11",
+    "@fullcalendar/core": "^6.1.22",
+    "@fullcalendar/daygrid": "^6.1.22",
+    "@fullcalendar/interaction": "^6.1.22",
+    "@fullcalendar/list": "^6.1.22",
+    "@fullcalendar/timegrid": "^6.1.22",
+    "@fullcalendar/vue3": "^6.1.22",
     "pinia": "^2.3.1",
     "vue": "^3.5.47",
     "vue-router": "^4.6.5"

@@ -24,7 +24,15 @@ Usuarios demo (contraseña `Demo1234`): `dueno@demo.local`, `empleada@demo.local
 - `src/lib/formato.js`: `fmt`, `num`, fechas, medios de pago (mismos formatos que el original).
 - `src/lib/ui.js`: `toast`, `intentar(fn, mensajeOk)` (muestra el error de la API si falla).
 - `src/views/`:
-  - Operación (celular primero): `Inicio`, `RegistrarAtencion` (receta precargada, stepper de cantidades, cliente, cobro),
+  - **`Agenda`** (FullCalendar 6, MIT): día / semana / mes / lista; tocar o arrastrar sobre un horario = turno nuevo,
+    tocar un turno = editarlo, arrastrar = moverlo, estirar = cambiar duración. Filtro por profesional (color de cada una),
+    atenciones sueltas en verde, estados (reservado rayado, atendido tenue, cancelado gris). Desde un turno: "Registrar atención"
+    (`/atencion?turno=ID` precarga tratamiento, clienta y profesional y lo deja "atendido") y link de WhatsApp a la clienta.
+    `components/ConexionGoogle.vue`: conectar el Google de cada usuario. Web: guarda un nonce en `sessionStorage`, va a Google,
+    la API vuelve a `#/agenda?google_code&google_state` y la Agenda lo completa con `POST /google/completar`. Android: abre el
+    navegador (la API exige que sea la cuenta del mail registrado) y al volver a la app refresca el estado.
+    La sincronización con Google Calendar y los recordatorios por Gmail los hace la API.
+  - Operación (celular primero): `Inicio` (incluye turnos de hoy), `RegistrarAtencion` (receta precargada, stepper de cantidades, cliente, cobro),
     `UsarMaterial` (consumo suelto / merma), `Stock` (alcance, movimientos, ajuste), `Atenciones` (historial, anular),
     `Clientes`, `Compras`.
   - Administración (las pestañas del index.html original): `Tratamientos`, `Precios`, `Productos`, `Consumo`,
@@ -34,7 +42,11 @@ Usuarios demo (contraseña `Demo1234`): `dueno@demo.local`, `empleada@demo.local
 ## Convenciones
 - Los cálculos de costos/márgenes los hace la API (`calculo` en cada tratamiento); el front no los duplica.
 - Edición inline como el original: cada `change` hace un PUT del campo y recarga la lista.
-- `prompt`/`confirm` nativos donde el original los usaba (funcionan también en Capacitor).
+- Diálogos propios (`lib/dialogo.js` + `components/Dialogo.vue`: `confirmar`, `avisar`, `pedir`) en lugar de `prompt`/`confirm` nativos.
+- Fechas: la API usa texto `'YYYY-MM-DD HH:MM:SS'` en hora de Argentina; en el front se arman con hora **local** (`hoy()` de
+  `lib/formato.js`, nunca `toISOString()` que es UTC).
+- Modo demo (`src/demo/`): la API simulada en el navegador debe responder con la misma forma que la real; si se agrega
+  un endpoint usado por una pantalla, agregarlo también en `src/demo/motor.js`.
 
 ## Despliegue
 `npm run build` y subir `dist/` a cualquier hosting estático (o un subdirectorio: `base: './'`).

@@ -3,7 +3,7 @@
 // guardados en localStorage. Solo se incluye en el build de demo (VITE_DEMO=1).
 import { almacen } from '../lib/almacen';
 import { crearCalc, r2 } from './calc';
-import { generarDatos } from './datos';
+import { generarDatos, VERSION_DEMO } from './datos';
 
 const CLAVE = 'estetica-demo-v1';
 
@@ -13,7 +13,7 @@ const PERMISOS = {
   'salon.editar': ['dueno'], 'usuarios.gestionar': ['dueno'], 'catalogo.ver': TODOS, 'catalogo.editar': GESTION, 'costos.ver': GESTION,
   'gastos.gestionar': GESTION, 'compras.gestionar': GESTION, 'stock.ver': TODOS, 'stock.consumir': TODOS, 'stock.ajustar': GESTION,
   'atenciones.registrar': TODOS, 'atenciones.ver_todas': GESTION, 'atenciones.anular': GESTION, 'clientes.gestionar': TODOS,
-  'turnos.gestionar': TODOS, 'reportes.ver': GESTION,
+  'turnos.gestionar': TODOS, 'agenda.configurar': GESTION, 'reportes.ver': GESTION,
 };
 const puede = (u, p) => u?.rol === 'superadmin' || (PERMISOS[p] || []).includes(u?.rol);
 const permisosDe = (u) => Object.keys(PERMISOS).filter((p) => puede(u, p));
@@ -25,7 +25,7 @@ let D;
 const leer = () => {
   try { D = JSON.parse(almacen.get(CLAVE)); } catch { D = null; }
   // Si la demo es de otro día y nadie cargó nada, se regenera para que "hoy" siempre tenga movimiento
-  if (!D || D.version !== 1 || (D.generado !== hoy() && !D.modificado)) { D = generarDatos(); D.generado = hoy(); escribir(); }
+  if (!D || D.version !== VERSION_DEMO || (D.generado !== hoy() && !D.modificado)) { D = generarDatos(); D.generado = hoy(); escribir(); }
 };
 const escribir = () => { try { almacen.set(CLAVE, JSON.stringify(D)); } catch { /* sin espacio: queda en memoria */ } };
 export function reiniciarDemo() { almacen.del(CLAVE); }
@@ -233,7 +233,7 @@ ruta('POST', '/tratamientos', 'catalogo.editar', ({ C, body }) => {
   const tipo = body.tipo || 'individual';
   validarRelaciones(null, tipo, body.items, body.incluye);
   const t = { id: nuevoId('tratamientos'), salon_id: 1, categoria_id: body.categoria_id ?? null, codigo: null, nombre: body.nombre, tipo,
-    precio: Number(body.precio) || 0, extra: Number(body.extra) || 0, por_semana: Number(body.por_semana) || 0, duracion_min: null, activo: 1,
+    precio: Number(body.precio) || 0, extra: Number(body.extra) || 0, por_semana: Number(body.por_semana) || 0, duracion_min: Number(body.duracion_min) || null, activo: 1,
     orden: Math.max(0, ...D.tratamientos.map((x) => x.orden)) + 1, items: body.items || [], incluye: body.incluye || [], creado_en: ahora(), actualizado_en: ahora() };
   D.tratamientos.push(t);
   return armarTrat(C, t, true);
@@ -304,6 +304,51 @@ simple('/gastos', 'gastos', 'gastos.gestionar', {
   filtro: (g, q) => enRango(g.fecha, q) && (!q.categoria || g.categoria === q.categoria),
   alCrear: (u) => ({ usuario_id: u.id, compra_id: null, gasto_fijo_id: null }),
 });
+// ---- Agenda (turnos). En la demo no hay Google: /google/estado lo responde el componente directamente. ----
+const sumarMin = (f, m) => { const d = new Date(f.replace(' ', 'T')); d.setMinutes(d.getMinutes() + m); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:00`; };
+const fh = (x) => (x && x.length === 16 ? x + ':00' : x?.replace('T', ' '));
+function armarTurno(t) {
+  const c = D.clientes.find((x) => x.id === t.cliente_id), u = D.usuarios.find((x) => x.id === t.usuario_id);
+  return { ...t, cliente: nombreDe(c), cliente_telefono: c?.telefono ?? null, cliente_email: c?.email ?? null,
+    tratamiento: D.tratamientos.find((x) => x.id === t.tratamiento_id)?.nombre ?? null, profesional: nombreDe(u), color: u?.color_agenda ?? null, google: null };
+}
+function datosTurno(body, actual) {
+  const d = sinUndef(vacioNull(body));
+  for (const k of ['cliente_id', 'usuario_id', 'tratamiento_id']) if (k in d) d[k] = d[k] == null ? null : Number(d[k]);
+  if (d.inicio) d.inicio = fh(d.inicio);
+  if (d.fin) d.fin = fh(d.fin);
+  const inicio = d.inicio || actual?.inicio;
+  if (!inicio) err(400, 'Datos inválidos: inicio → Requerido');
+  if (!d.fin && (!actual || d.inicio || d.tratamiento_id)) {
+    // Igual que la API: duración del tratamiento elegido; al mover, la que ya tenía; si no, 60 min
+    const durTrat = D.tratamientos.find((x) => x.id === (d.tratamiento_id ?? actual?.tratamiento_id))?.duracion_min;
+    const durActual = actual ? (new Date(actual.fin.replace(' ', 'T')) - new Date(actual.inicio.replace(' ', 'T'))) / 60000 : 0;
+    d.fin = sumarMin(inicio, (d.tratamiento_id && durTrat) || durActual || durTrat || 60);
+  }
+  if ((d.fin || actual.fin) <= inicio) err(400, 'El fin del turno debe ser posterior al inicio');
+  return d;
+}
+function choques(t) {
+  const c = t.usuario_id && D.turnos.find((x) => x.id !== t.id && x.usuario_id === t.usuario_id && ['reservado', 'confirmado'].includes(x.estado) && x.inicio < t.fin && x.fin > t.inicio);
+  return c ? [`Se superpone con otro turno de la misma profesional (${c.inicio.slice(11, 16)} a ${c.fin.slice(11, 16)})`] : [];
+}
+ruta('GET', '/turnos', 'turnos.gestionar', ({ q }) => (D.turnos || []).filter((t) => enRango(t.inicio, q) && (!q.usuario_id || t.usuario_id === Number(q.usuario_id))
+  && (!q.estado || q.estado.split(',').includes(t.estado))).sort((a, b) => (a.inicio < b.inicio ? -1 : 1)).map(armarTurno));
+ruta('GET', '/turnos/profesionales', 'turnos.gestionar', () => D.usuarios.filter((u) => u.activo && u.rol !== 'superadmin')
+  .map(({ id, nombre, apellido, rol, color_agenda }) => ({ id, nombre, apellido, rol, color_agenda })).sort((a, b) => a.nombre.localeCompare(b.nombre)));
+ruta('GET', '/turnos/:id', 'turnos.gestionar', ({ p }) => armarTurno(buscar(D.turnos, p.id, 'Turno')));
+ruta('POST', '/turnos', 'turnos.gestionar', ({ body, u }) => {
+  const t = { id: nuevoId('turnos'), salon_id: 1, cliente_id: null, usuario_id: null, tratamiento_id: null, estado: 'reservado', notas: null, ...datosTurno(body), creado_por: u.id, creado_en: ahora() };
+  (D.turnos ||= []).push(t);
+  return { ...armarTurno(t), avisos: choques(t) };
+});
+ruta('PUT', '/turnos/:id', 'turnos.gestionar', ({ p, body }) => {
+  const t = buscar(D.turnos, p.id, 'Turno');
+  Object.assign(t, datosTurno(body, t));
+  return { ...armarTurno(t), avisos: choques(t) };
+});
+ruta('DELETE', '/turnos/:id', 'turnos.gestionar', ({ p }) => { buscar(D.turnos, p.id, 'Turno'); D.turnos = D.turnos.filter((x) => x.id !== Number(p.id)); return { ok: true }; });
+
 simple('/clientes', 'clientes', 'clientes.gestionar', {
   orden: (a, b) => (a.apellido || '').localeCompare(b.apellido || '') || a.nombre.localeCompare(b.nombre),
   baja: true,
@@ -327,16 +372,22 @@ ruta('POST', '/atenciones', 'atenciones.registrar', ({ C, u, body }) => {
   const t = C.trat(body.tratamiento_id);
   if (!t || !t.activo) err(404, 'Tratamiento no encontrado o dado de baja');
   const emp = D.usuarios.find((x) => x.id === usuarioId && x.activo) || err(400, 'La empleada indicada no existe o está inactiva');
+  if (body.turno_id) {
+    const tu = buscar(D.turnos || [], body.turno_id, 'Turno');
+    if (!['reservado', 'confirmado'].includes(tu.estado)) err(409, `Ese turno está "${tu.estado}": no se puede registrar su atención`);
+  }
   const usos = body.productos ? new Map(body.productos.filter((l) => l.cantidad > 0).map((l) => [Number(l.producto_id), Number(l.cantidad)])) : C.usoDe(t);
   const lineas = [...usos].map(([pid, c]) => ({ producto_id: pid, cantidad: c, costo_unitario: r2(C.cu(C.prod(pid)), 4) }));
   const costo = lineas.reduce((a, l) => a + l.cantidad * l.costo_unitario, 0) + C.extraDe(t);
   const descuento = Number(body.descuento) || 0;
   const cobrado = body.precio_cobrado != null ? Number(body.precio_cobrado) : Math.max(0, t.precio - descuento);
-  const a = { id: nuevoId('atenciones'), salon_id: 1, usuario_id: emp.id, tratamiento_id: t.id, cliente_id: body.cliente_id ?? null, turno_id: null,
+  const a = { id: nuevoId('atenciones'), salon_id: 1, usuario_id: emp.id, tratamiento_id: t.id, cliente_id: body.cliente_id ?? null, turno_id: body.turno_id ?? null,
     fecha: body.fecha || ahora(), precio_lista: t.precio, descuento, precio_cobrado: cobrado, medio_pago: body.medio_pago ?? null, costo_insumos: r2(costo),
     comision_monto: r2((cobrado * emp.comision_pct) / 100), estado: 'registrada', notas: body.notas ?? null, creado_en: ahora(),
     anulada_por: null, anulada_en: null, productos: lineas };
   D.atenciones.push(a);
+  const turno = a.turno_id && (D.turnos || []).find((x) => x.id === Number(a.turno_id));
+  if (turno) turno.estado = 'atendido';
   const avisos = [];
   for (const l of lineas) {
     const m = moverStock(C, { producto_id: l.producto_id, tipo: 'consumo', cantidad: -l.cantidad, costo_unitario: l.costo_unitario, atencion_id: a.id,
@@ -350,6 +401,8 @@ ruta('POST', '/atenciones/:id/anular', 'atenciones.anular', ({ C, u, p, body }) 
   const a = buscar(D.atenciones, p.id, 'Atención');
   if (a.estado === 'anulada') err(409, 'La atención ya estaba anulada');
   Object.assign(a, { estado: 'anulada', anulada_por: u.id, anulada_en: ahora() });
+  const tu = a.turno_id && (D.turnos || []).find((x) => x.id === Number(a.turno_id) && x.estado === 'atendido');
+  if (tu) tu.estado = 'confirmado'; // el turno vuelve a quedar pendiente
   for (const l of a.productos) {
     moverStock(C, { producto_id: l.producto_id, tipo: 'ajuste', cantidad: l.cantidad, costo_unitario: l.costo_unitario, atencion_id: a.id,
       usuario_id: u.id, motivo: `Anulación atención #${a.id}${body.motivo ? ': ' + body.motivo : ''}` });

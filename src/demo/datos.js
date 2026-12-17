@@ -89,6 +89,8 @@ const conHora = (d, min) => `${fechaISO(d)} ${z(Math.floor(min / 60))}:${z(min %
 const ceil05 = (n) => Math.max(0.5, Math.ceil(n * 2) / 2);
 
 export const PASSWORD_DEMO = 'Demo1234';
+// Subirla cuando cambia la forma de los datos: las demos guardadas en el navegador se regeneran solas
+export const VERSION_DEMO = 2;
 
 export function generarDatos(hoy = new Date()) {
   const rnd = mulberry32(20261211);
@@ -96,7 +98,7 @@ export function generarDatos(hoy = new Date()) {
   const entre = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   const pesado = (pares) => { let x = rnd() * pares.reduce((s, [, w]) => s + w, 0); for (const [v, w] of pares) { if ((x -= w) < 0) return v; } return pares[pares.length - 1][0]; };
 
-  const D = { version: 1, seq: {}, gastos: [], clientes: [], atenciones: [], compras: [], movimientos: [] };
+  const D = { version: VERSION_DEMO, seq: {}, gastos: [], clientes: [], atenciones: [], compras: [], movimientos: [] };
   const nuevoId = (t) => (D.seq[t] = (D.seq[t] || 0) + 1);
   const inicio = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
   const inicioISO = fechaISO(inicio) + ' 08:00:00';
@@ -174,7 +176,8 @@ export function generarDatos(hoy = new Date()) {
   }
 
   // ---- Compras ----
-  const dias = Math.round((hoy - inicio) / 86400000);
+  // Días enteros entre el inicio y hoy (a medianoche: con la hora actual, después del mediodía se redondeaba a un día de más)
+  const dias = Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - inicio) / 86400000);
   function comprar(prods, d, min, emergencia) {
     const progreso = Math.min(1, (d - inicio) / (hoy - inicio || 1));
     const porProv = new Map();
@@ -296,6 +299,32 @@ export function generarDatos(hoy = new Date()) {
   const hoyStr = fechaISO(hoy);
   for (const u of D.usuarios.filter((x) => x.activo)) u.ultimo_acceso = `${hoyStr} ${z(Math.max(8, hoy.getHours() - entre(0, 2)))}:${z(entre(0, 59))}:00`;
   D.usuarios[4].ultimo_acceso = conHora(new Date(inicio.getFullYear(), inicio.getMonth(), 20), 18 * 60);
+
+  // ---- Agenda: turnos desde ahora hasta dentro de 10 días (lunes a sábado, 9 a 19 h) ----
+  D.turnos = [];
+  const ahoraMinTurnos = hoy.getHours() * 60 + hoy.getMinutes();
+  const individuales = D.tratamientos.filter((t) => t.tipo === 'individual');
+  for (let i = 0; i <= 10; i++) {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + i);
+    if (d.getDay() === 0) continue;
+    for (const prof of [camila, valentina, sol, gaby]) {
+      let min = 9 * 60 + (prof === gaby ? 120 : 0);
+      const finDia = d.getDay() === 6 ? 14 * 60 : 19 * 60;
+      while (min < finDia) {
+        const t = pesado(individuales.map((x) => [x, x.por_semana || 1]));
+        const dur = t.duracion_min || 60;
+        if (rnd() < (prof === gaby ? 0.3 : 0.6) && min + dur <= finDia && (i > 0 || min > ahoraMinTurnos + 30)) {
+          const c = pick(rnd() < 0.6 ? frecuentes : D.clientes);
+          D.turnos.push({ id: nuevoId('turnos'), salon_id: 1, cliente_id: c.id, usuario_id: prof.id, tratamiento_id: t.id,
+            inicio: conHora(d, min), fin: conHora(d, min + dur), estado: rnd() < (i < 3 ? 0.75 : 0.35) ? 'confirmado' : 'reservado',
+            notas: rnd() < 0.12 ? pick(['Primera vez', 'Trae diseño', 'Pidió con Camila', 'Avisar si se libera antes']) : null, creado_por: gaby.id, creado_en: inicioISO });
+          min += dur + (rnd() < 0.4 ? 15 : 0);
+        } else {
+          min += 30;
+        }
+      }
+    }
+  }
 
   return D;
 }

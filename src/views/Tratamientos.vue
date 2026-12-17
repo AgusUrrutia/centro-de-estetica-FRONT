@@ -154,6 +154,7 @@ async function eliminar() {
               <option value="__nueva">➕ Nueva categoría…</option>
             </select></label>
           <label class="field"><span>Atenciones por semana</span><input class="w" type="number" min="0" step="1" :value="t.por_semana" @change="guardar({ por_semana: valNum($event) })"></label>
+          <label class="field"><span>Duración del turno (min)</span><input class="w" type="number" min="0" step="5" :value="t.duracion_min || ''" placeholder="60" @change="guardar({ duracion_min: valNum($event) || null })"></label>
         </div>
 
         <template v-if="t.tipo === 'combo'">

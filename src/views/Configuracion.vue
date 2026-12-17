@@ -9,11 +9,11 @@ import { hoy } from '../lib/formato';
 
 const s = useSesion();
 const f = ref(null);
-const CAMPOS = ['nombre', 'razon_social', 'cuit', 'telefono', 'email', 'direccion', 'logo_url', 'color_primario', 'color_suave', 'margen_objetivo', 'dias_semana', 'dias_mes', 'redondeo'];
+const CAMPOS = ['nombre', 'razon_social', 'cuit', 'telefono', 'email', 'direccion', 'logo_url', 'color_primario', 'color_suave', 'margen_objetivo', 'dias_semana', 'dias_mes', 'redondeo', 'recordatorio_min', 'recordar_clientes'];
 
 onMounted(async () => {
   const salon = await intentar(() => get('/salon'));
-  if (salon) f.value = Object.fromEntries(CAMPOS.map((k) => [k, salon[k] ?? '']));
+  if (salon) f.value = { ...Object.fromEntries(CAMPOS.map((k) => [k, salon[k] ?? ''])), recordatorio_min: salon.recordatorio_min ?? 1440, recordar_clientes: salon.recordar_clientes ?? 0 };
 });
 
 async function guardar() {
@@ -74,6 +74,21 @@ async function exportar() {
         <label class="field"><span>Teléfono</span><input v-model="f.telefono"></label>
         <label class="field"><span>Email</span><input v-model="f.email"></label>
         <label class="field"><span>Dirección</span><input v-model="f.direccion"></label>
+      </div>
+    </div>
+    <div class="card"><h2>Agenda y recordatorios</h2>
+      <p class="hint">Con Google conectado (desde la Agenda), cada turno se copia al Google Calendar de la profesional con un aviso por mail,
+        y el día anterior se manda un recordatorio por Gmail desde la cuenta del salón.</p>
+      <div class="grid">
+        <label class="field"><span>Aviso de Google Calendar</span>
+          <select v-model.number="f.recordatorio_min">
+            <option :value="60">1 hora antes</option><option :value="120">2 horas antes</option><option :value="180">3 horas antes</option>
+            <option :value="1440">1 día antes</option><option :value="2880">2 días antes</option>
+            <option v-if="![60, 120, 180, 1440, 2880].includes(f.recordatorio_min)" :value="f.recordatorio_min">{{ f.recordatorio_min }} minutos antes</option>
+          </select></label>
+        <label class="field"><span>Recordatorio a las clientas</span>
+          <select v-model.number="f.recordar_clientes"><option :value="0">No</option><option :value="1">Sí, si tienen email cargado</option></select>
+          <span>Mail el día anterior, desde la cuenta de Google del salón.</span></label>
       </div>
     </div>
     <div class="row" style="margin-bottom:16px"><button class="btn primary" @click="guardar">Guardar cambios</button></div>

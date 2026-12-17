@@ -12,6 +12,7 @@ export const rutas = [
 
   // Operación diaria (empleadas)
   { path: '/', name: 'inicio', component: () => import('./views/Inicio.vue'), meta: { menu: 'Inicio', grupo: 'op' } },
+  { path: '/agenda', name: 'agenda', component: () => import('./views/Agenda.vue'), meta: { menu: 'Agenda', grupo: 'op', permiso: 'turnos.gestionar' } },
   { path: '/atencion', name: 'atencion', component: () => import('./views/RegistrarAtencion.vue'), meta: { menu: 'Registrar atención', grupo: 'op', permiso: 'atenciones.registrar' } },
   { path: '/material', name: 'material', component: () => import('./views/UsarMaterial.vue'), meta: { menu: 'Usé material', grupo: 'op', permiso: 'stock.consumir' } },
   { path: '/stock', name: 'stock', component: () => import('./views/Stock.vue'), meta: { menu: 'Stock', grupo: 'op', permiso: 'stock.ver' } },
